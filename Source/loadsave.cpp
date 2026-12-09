@@ -1963,16 +1963,14 @@ void LoadLevel(LevelConversionData *levelConversionData)
 const int DiabloItemSaveSize = 368;
 const int HellfireItemSaveSize = 372;
 
-bool IsStashSizeValid(size_t stashSize, uint32_t pages, uint32_t itemCount)
+bool IsStashSizeValid(size_t stashSize, uint32_t pages, uint32_t itemCount, size_t itemSize)
 {
-	const size_t itemSize = (gbIsHellfire ? HellfireItemSaveSize : DiabloItemSaveSize);
-
 	const size_t expectedSize = sizeof(uint8_t)
 	    + sizeof(uint32_t)
 	    + sizeof(uint32_t)
-	    + (sizeof(uint32_t) + 10 * 10 * sizeof(uint16_t)) * pages
+	    + ((sizeof(uint32_t) + 10 * 10 * sizeof(uint16_t)) * pages)
 	    + sizeof(uint32_t)
-	    + itemSize * itemCount
+	    + (itemSize * itemCount)
 	    + sizeof(uint32_t);
 
 	return stashSize == expectedSize;
@@ -2295,15 +2293,27 @@ void LoadStash()
 	}
 
 	auto itemCount = file.NextLE<uint32_t>();
-	if (!IsStashSizeValid(file.Size(), pages, itemCount)) {
+	
+	bool stashIsHellfireFormat = gbIsHellfire;
+	size_t itemSize = gbIsHellfire ? HellfireItemSaveSize : DiabloItemSaveSize;
+	if (gbIsHellfire
+	    && !IsStashSizeValid(file.Size(), pages, itemCount, itemSize)
+	    && IsStashSizeValid(file.Size(), pages, itemCount, DiabloItemSaveSize)) {
+		stashIsHellfireFormat = false;
+		itemSize = DiabloItemSaveSize;
+	}
+	if (!IsStashSizeValid(file.Size(), pages, itemCount, itemSize)) {
 		Stash = {};
 		EventPlrMsg(_("Stash size invalid. If you attempt to access your stash, data will be overwritten!!"), UiFlags::ColorRed);
 		return;
 	}
 	Stash.stashList.resize(itemCount);
+	const bool previousSaveGameFlag = gbIsHellfireSaveGame;
+	gbIsHellfireSaveGame = stashIsHellfireFormat;
 	for (unsigned i = 0; i < itemCount; i++) {
 		LoadAndValidateItemData(file, Stash.stashList[i]);
 	}
+	gbIsHellfireSaveGame = previousSaveGameFlag;
 
 	Stash.SetPage(file.NextLE<uint32_t>());
 }
