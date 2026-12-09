@@ -1546,9 +1546,10 @@ void SetupAllItems(const Player &player, Item &item, _item_indexes idx, uint32_t
 	if (item._iMiscId != IMISC_UNIQUE) {
 		int iblvl = GetItemBLevel(lvl, item._iMiscId, onlygood, uper == 15);
 		if (iblvl != -1) {
-			_unique_items uid = CheckUnique(item, iblvl, uper, recreate);
+			_unique_items uid = CheckUnique(item, iblvl, uper * 5, recreate);
 			if (uid == UITEM_INVALID) {
-				GetItemBonus(player, item, iblvl / 2, iblvl, onlygood, true);
+				bool magicBonus = onlygood || (!recreate && GenerateRnd(100) < 44);
+				GetItemBonus(player, item, iblvl / 2, iblvl, magicBonus, true);
 			} else {
 				GetUniqueItem(player, item, uid);
 			}
