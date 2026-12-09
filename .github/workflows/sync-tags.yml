@@ -1,0 +1,20 @@
+name: Sync Upstream Tags
+
+on:
+  workflow_dispatch: # Allows manual trigger from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  sync-tags:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch and push upstream tags
+        run: |
+          git remote add upstream https://github.com/diasurgical/DevilutionX.git
+          git fetch upstream --tags
+          git push origin --tags
