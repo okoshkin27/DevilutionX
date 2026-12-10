@@ -1451,11 +1451,18 @@ _item_indexes RndTypeItems(ItemType itemType, int imid, int lvl)
 	});
 }
 
+// Drop rate multipliers. 1 = vanilla behaviour.
+constexpr int UniqueChanceMultiplier = 5;
+constexpr int MagicChanceMultiplier = 5;
+
 _unique_items CheckUnique(Item &item, int lvl, int uper, bool recreate)
 {
 	std::bitset<128> uok = {};
 
-	if (GenerateRnd(100) > uper)
+	// Chance is (uper + 1)% in vanilla; scale it by the multiplier and cap at 99.
+	// This must stay a single GenerateRnd call so item recreation matches generation.
+	const int effectiveUper = std::min(99, (uper + 1) * UniqueChanceMultiplier - 1);
+	if (GenerateRnd(100) > effectiveUper)
 		return UITEM_INVALID;
 
 	int numu = 0;
@@ -1515,8 +1522,8 @@ void ItemRndDur(Item &item)
 int GetItemBLevel(int lvl, item_misc_id miscId, bool onlygood, bool uper15)
 {
 	int iblvl = -1;
-	if (GenerateRnd(100) <= 10
-	    || GenerateRnd(100) <= lvl
+	if (GenerateRnd(100) <= 10 * MagicChanceMultiplier
+	    || GenerateRnd(100) <= lvl * MagicChanceMultiplier
 	    || onlygood
 	    || IsAnyOf(miscId, IMISC_STAFF, IMISC_RING, IMISC_AMULET)) {
 		iblvl = lvl;
@@ -1546,10 +1553,9 @@ void SetupAllItems(const Player &player, Item &item, _item_indexes idx, uint32_t
 	if (item._iMiscId != IMISC_UNIQUE) {
 		int iblvl = GetItemBLevel(lvl, item._iMiscId, onlygood, uper == 15);
 		if (iblvl != -1) {
-			_unique_items uid = CheckUnique(item, iblvl, uper * 5, recreate);
+			_unique_items uid = CheckUnique(item, iblvl, uper, recreate);
 			if (uid == UITEM_INVALID) {
-				bool magicBonus = onlygood || (!recreate && GenerateRnd(100) < 44);
-				GetItemBonus(player, item, iblvl / 2, iblvl, magicBonus, true);
+				GetItemBonus(player, item, iblvl / 2, iblvl, onlygood, true);
 			} else {
 				GetUniqueItem(player, item, uid);
 			}
