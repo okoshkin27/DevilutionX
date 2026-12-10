@@ -1408,11 +1408,23 @@ _item_indexes GetItemIndexForDroppableItem(bool considerDropRate, tl::function_r
 	return ril[GenerateRnd(static_cast<int>(ri))];
 }
 
+// Extra item level for drops from ordinary (non-unique) monsters, regardless of their level. 0 = vanilla.
+constexpr int OrdinaryMonsterItemLevelBonus = 10;
+// If true, the choice of base items a monster can drop is made as if the game were on Hell difficulty,
+// so items that vanilla only makes available at higher difficulties can drop on any difficulty.
+constexpr bool DropAsHellDifficulty = true;
+
+// Monster level that is compared with ItemData::iMinMLvl to decide which base items can drop.
+int GetMonsterLevelForItemEligibility(Monster &monster)
+{
+	return static_cast<int>(monster.level(DropAsHellDifficulty ? DIFF_HELL : sgGameInitInfo.nDifficulty));
+}
+
 _item_indexes RndUItem(Monster *monster)
 {
 	int itemMaxLevel = ItemsGetCurrlevel() * 2;
 	if (monster != nullptr)
-		itemMaxLevel = monster->level(sgGameInitInfo.nDifficulty);
+		itemMaxLevel = GetMonsterLevelForItemEligibility(*monster);
 	return GetItemIndexForDroppableItem(false, [&itemMaxLevel](const ItemData &item) {
 		if (item.itype == ItemType::Misc && item.iMiscId == IMISC_BOOK)
 			return true;
@@ -3274,6 +3286,7 @@ void SpawnItem(Monster &monster, Point position, bool sendmsg, bool spawn /*= fa
 {
 	_item_indexes idx;
 	bool onlygood = true;
+	bool ordinaryMonsterDrop = false;
 
 	bool dropsSpecialTreasure = (monster.data().treasure & T_UNIQ) != 0;
 	bool dropBrain = Quests[Q_MUSHROOM]._qactive == QUEST_ACTIVE && Quests[Q_MUSHROOM]._qvar1 == QS_MUSHGIVEN;
@@ -3305,7 +3318,8 @@ void SpawnItem(Monster &monster, Point position, bool sendmsg, bool spawn /*= fa
 		if ((monster.data().treasure & T_NODROP) != 0)
 			return;
 		onlygood = false;
-		idx = RndItemForMonsterLevel(monster.level(sgGameInitInfo.nDifficulty));
+		ordinaryMonsterDrop = true;
+		idx = RndItemForMonsterLevel(static_cast<int8_t>(std::min(GetMonsterLevelForItemEligibility(monster) + OrdinaryMonsterItemLevelBonus, 127)));
 	}
 
 	if (idx == IDI_NONE)
@@ -3322,6 +3336,9 @@ void SpawnItem(Monster &monster, Point position, bool sendmsg, bool spawn /*= fa
 	int8_t mLevel = monster.data().level;
 	if (!gbIsHellfire && monster.type().type == MT_DIABLO)
 		mLevel -= 15;
+	// The item level is stored in the item creation info, so it must not exceed CF_LEVEL.
+	if (ordinaryMonsterDrop)
+		mLevel = static_cast<int8_t>(std::min(mLevel + OrdinaryMonsterItemLevelBonus, static_cast<int>(CF_LEVEL)));
 
 	SetupAllItems(*MyPlayer, item, idx, AdvanceRndSeed(), mLevel, uper, onlygood, false, false);
 
